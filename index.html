@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nine Purple Dots</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the stimulus fills the whole window; an instrument panel slides over the right edge and is hidden while testing. */
+:root {
+  --bg: #495a9e;            /* ground behind the stimulus before it draws */
+  --panel: #f5f5f9;
+  --ink: #1c1b2b;
+  --muted: #5c5b72;
+  --line: #d8d7e4;
+  --accent: #5208d4;
+  --accent-ink: #ffffff;
+  --warn: #9c3500;
+  --cross: rgba(255, 255, 255, .9);
+  --font-body: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --panel: #16161e; --ink: #ebebf3; --muted: #a2a1b8; --line: #302f3f; --accent: #a88bff; --accent-ink: #130a28; --warn: #ffaa78; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --panel: #16161e; --ink: #ebebf3; --muted: #a2a1b8; --line: #302f3f; --accent: #a88bff; --accent-ink: #130a28; --warn: #ffaa78; color-scheme: dark; }
+
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; overflow: hidden; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+@media (min-width: 900px) { body:has(#panel:not(.closed)) #stage { right: 380px; } }
+.dot { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
+.fix { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; transform: translate(-50%, -50%); pointer-events: none; }
+.fix::before, .fix::after { content: ""; position: absolute; background: var(--cross); }
+.fix::before { left: 6px; top: 0; width: 2px; height: 14px; }
+.fix::after { left: 0; top: 6px; width: 14px; height: 2px; }
+
+#toggle { position: fixed; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 3;
+  font: 500 13px var(--font-data); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; opacity: .85; }
+#toggle:hover { opacity: 1; }
+
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(380px, 100%); z-index: 2; background: var(--panel); border-left: 1px solid var(--line);
+  overflow-y: auto; padding-block: calc(18px + env(safe-area-inset-top, 0px)) 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 18px; transition: transform .25s ease; }
+#panel.closed { transform: translateX(105%); }
+@media (prefers-reduced-motion: reduce) { #panel { transition: none; } }
+h1 { margin: 0; font-size: 22px; line-height: 1.15; text-wrap: balance; }
+.sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+h2 { margin: 0; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+p { margin: 0; line-height: 1.45; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; font: 700 14px var(--font-body); padding: 8px 4px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 16px; }
+.group { display: flex; flex-direction: column; gap: 12px; }
+.row { display: flex; flex-direction: column; gap: 4px; }
+.row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.row label { font-weight: 700; font-size: 14px; }
+.val { font: 12px var(--font-data); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+.field { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; }
+.field label { font-size: 14px; }
+.field input, .field select, .wide { font: 13px var(--font-data); padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); min-width: 0; }
+.wide { width: 100%; box-sizing: border-box; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: 700 13px var(--font-body); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:focus-visible, .tabs button:focus-visible, #toggle:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; border: 1px solid var(--line); }
+.ruler { height: 10px; background: var(--ink); border-radius: 2px; }
+.note { font-size: 13px; color: var(--muted); }
+.warn { color: var(--warn); font-size: 13px; }
+kbd { font: 12px var(--font-data); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+table { border-collapse: collapse; width: 100%; font: 12px var(--font-data); font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--muted); font-weight: 500; }
+.scroll { overflow-x: auto; }
+svg text { fill: var(--muted); font: 11px var(--font-data); }
+textarea { width: 100%; box-sizing: border-box; height: 120px; font: 11px var(--font-data); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 5px; }
+footer { font-size: 12px; color: var(--muted); line-height: 1.5; }
+footer a { color: var(--accent); }
+
+#card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; width: min(520px, calc(100% - 32px)); box-sizing: border-box;
+  background: var(--panel); color: var(--ink); border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+#card.small { width: auto; padding: 10px 16px; font: 13px var(--font-data); top: auto; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: none; box-shadow: none; color: var(--cross); }
+#card h3 { margin: 0; font-size: 19px; }
+body.testing #toggle { display: none; }
+body.testing { cursor: none; }
+</style>
+
+<div id="stage" aria-label="Grid of purple dots on a blue background"></div>
+<button id="toggle" aria-controls="panel">Controls <kbd>H</kbd></button>
+
+<aside id="panel" aria-label="Controls">
+  <div>
+    <h1>Nine Purple Dots</h1>
+    <p class="sub">PSYCH 30 Illusion Project II · Eric Duan</p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="illusion" aria-selected="true">Illusion</button>
+    <button role="tab" data-tab="test" aria-selected="false">Test</button>
+    <button role="tab" data-tab="results" aria-selected="false">Results</button>
+  </div>
+
+  <section data-panel="illusion">
+    <p>Look straight at any dot. Only that dot looks purple; the others look blue. Move your eyes and the purple follows your gaze. Lean back from the screen and more of the dots turn purple again.</p>
+    <div class="btns">
+      <button class="btn" data-preset="original">Original 3 × 3</button>
+      <button class="btn" data-preset="many">Many dots</button>
+      <button class="btn" data-preset="grey">Grey background</button>
+    </div>
+    <div class="group" id="controls"></div>
+    <div class="field"><label for="c-cross">Fixation cross</label><input type="checkbox" id="c-cross" checked></div>
+    <div class="group">
+      <h2>Screen and distance</h2>
+      <div class="field"><label for="c-dist">Viewing distance (cm)</label><input type="number" id="c-dist" min="5" max="500" step="1"></div>
+      <div class="field"><label for="c-screen">Screen width (cm)</label><input type="number" id="c-screen" min="5" max="500" step="0.1"></div>
+      <p class="note">The bar below should measure 5 cm with a ruler. If it does not, change the screen width until it does. A MacBook Air 15″ is 32.6 cm.</p>
+      <div class="ruler" id="ruler"></div>
+    </div>
+    <p class="note"><kbd>H</kbd> hides this panel · <kbd>F</kbd> full screen</p>
+  </section>
+
+  <section data-panel="test" hidden>
+    <p>Find where the illusion breaks. The participant keeps their eyes on the cross in the centre dot and adjusts the display until the outer dots sit right on the boundary between looking purple and looking blue.</p>
+    <div class="group">
+      <div class="field"><label for="t-pid">Participant</label><input type="text" id="t-pid" value="P1" maxlength="24"></div>
+      <div class="field"><label for="t-var">Adjust</label>
+        <select id="t-var"><option value="spacing">Spacing (eccentricity)</option><option value="hue">Dot hue</option></select></div>
+      <div class="field"><label for="t-sizes">Dot sizes (°)</label><input type="text" id="t-sizes" value="1, 2, 4"></div>
+      <div class="field"><label for="t-reps">Repeats per direction</label><input type="number" id="t-reps" value="2" min="1" max="10"></div>
+    </div>
+    <p class="note" id="t-summary"></p>
+    <p class="note">Each setting starts either near the low end or near the high end of the range, in random order, so the threshold is approached from both sides. Colours, background and viewing distance come from the Illusion tab. In a dot-hue run the spacing stays at the Illusion tab's value.</p>
+    <p class="warn" id="t-msg" hidden></p>
+    <div class="btns"><button class="btn primary" id="t-start">Start test</button></div>
+    <p class="note">During the test: <kbd>←</kbd> <kbd>→</kbd> adjust, <kbd>Shift</kbd> for fine steps, <kbd>Enter</kbd> to lock in, <kbd>Esc</kbd> to stop.</p>
+  </section>
+
+  <section data-panel="results" hidden>
+    <div class="group">
+      <div class="field"><label for="r-pid">Participant</label><select id="r-pid"></select></div>
+      <div class="field"><label for="r-var">Measure</label><select id="r-var"><option value="spacing">Spacing (eccentricity)</option><option value="hue">Dot hue</option></select></div>
+    </div>
+    <div id="r-out"></div>
+    <div class="btns">
+      <button class="btn" id="r-dl">Download CSV</button>
+      <button class="btn" id="r-copy">Copy CSV</button>
+      <button class="btn" id="r-clear">Clear all data</button>
+    </div>
+    <p class="note" id="r-status" aria-live="polite"></p>
+    <details><summary class="note">Raw data</summary><textarea id="r-csv" readonly></textarea></details>
+  </section>
+
+  <footer>Built on the "9 Purple Dots" illusion of Hinnerk Schulz-Hildebrandt, <a href="https://arxiv.org/abs/2509.11582" target="_blank" rel="noopener">arXiv:2509.11582</a>. Default colours are the original's: dots #6600FF on #495A9E.</footer>
+</aside>
+
+<div id="card" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), panel = $('#panel'), card = $('#card');
+
+// ---- settings ----
+const PRESETS = {
+  original: { size: 150, spacing: 300, n: 3, dotHue: 264, bgHue: 228, bgSat: 37 },   // paper: 150 px dots, 300 px apart, #6600FF on #495A9E
+  many:     { size: 50,  spacing: 75,  n: 15, dotHue: 264, bgHue: 228, bgSat: 37 },  // paper's "Color-Changing Dots": 50 px dots, 25 px gaps
+  grey:     { size: 150, spacing: 300, n: 3, dotHue: 264, bgHue: 228, bgSat: 0 },
+};
+const S = { ...PRESETS.original, cross: true, distCm: 50, screenCm: 32.6 };
+try { Object.assign(S, JSON.parse(localStorage.getItem('npd-calibration') || '{}')); } catch {}
+
+const BG_L = 45.3;  // lightness of #495A9E
+const dotCol = h => `hsl(${h} 100% 50%)`;
+const bgCol = (h, s) => `hsl(${h} ${s}% ${BG_L}%)`;
+function hex(h, s, l) {
+  s /= 100; l /= 100;
+  const a = s * Math.min(l, 1 - l);
+  const f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+// ---- geometry: CSS px <-> visual angle ----
+const cmPerPx = () => S.screenCm / screen.width;
+const sizeDeg = px => 2 * Math.atan(px * cmPerPx() / (2 * S.distCm)) * 180 / Math.PI;  // course formula
+const pxForSizeDeg = d => 2 * S.distCm * Math.tan(d * Math.PI / 360) / cmPerPx();
+const eccDeg = px => Math.atan(px * cmPerPx() / S.distCm) * 180 / Math.PI;             // centre dot to a dot px away
+
+// ---- drawing ----
+function draw(p) {
+  stage.style.background = bgCol(p.bgHue, p.bgSat);
+  const frag = document.createDocumentFragment(), h = (p.n - 1) / 2;
+  for (let r = 0; r < p.n; r++) for (let c = 0; c < p.n; c++) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.style.cssText = `left:calc(50% + ${(c - h) * p.spacing}px);top:calc(50% + ${(r - h) * p.spacing}px);width:${p.size}px;height:${p.size}px;background:${dotCol(p.dotHue)}`;
+    frag.append(d);
+  }
+  if (p.cross) { const x = document.createElement('div'); x.className = 'fix'; frag.append(x); }
+  stage.replaceChildren(frag);
+}
+const blank = () => { stage.style.background = bgCol(S.bgHue, S.bgSat); stage.replaceChildren(); };
+
+// ---- controls ----
+const CTRL = [
+  ['size', 'Dot size', 10, 320, 1],
+  ['spacing', 'Spacing, centre to centre', 20, 700, 1],
+  ['n', 'Grid', 3, 21, 2],
+  ['dotHue', 'Dot hue', 200, 340, 1],
+  ['bgHue', 'Background hue', 180, 300, 1],
+  ['bgSat', 'Background saturation', 0, 100, 1],
+];
+function readout(k) {
+  const v = S[k];
+  if (k === 'size') return `${v} px · ${sizeDeg(v).toFixed(2)}°`;
+  if (k === 'spacing') return `${v} px · ${eccDeg(v).toFixed(2)}° from centre`;
+  if (k === 'n') return `${v} × ${v}`;
+  if (k === 'dotHue') return `<span class="swatch" style="background:${dotCol(v)}"></span>${v}° · ${hex(v, 100, 50)}`;
+  const col = hex(S.bgHue, S.bgSat, BG_L);
+  return `<span class="swatch" style="background:${col}"></span>${v}${k === 'bgSat' ? '%' : '°'} · ${col}`;
+}
+$('#controls').innerHTML = CTRL.map(([k, label, min, max, step]) =>
+  `<div class="row"><div class="top"><label for="c-${k}">${label}</label><span class="val" id="v-${k}"></span></div>
+   <input type="range" id="c-${k}" min="${min}" max="${max}" step="${step}"></div>`).join('');
+function syncControls() {
+  for (const [k] of CTRL) { $('#c-' + k).value = S[k]; }
+  $('#c-cross').checked = S.cross; $('#c-dist').value = S.distCm; $('#c-screen').value = S.screenCm;
+  refresh();
+}
+function refresh() {
+  for (const [k] of CTRL) $('#v-' + k).innerHTML = readout(k);
+  $('#v-bgHue').innerHTML = readout('bgHue');
+  $('#ruler').style.width = 5 / cmPerPx() + 'px';
+  const sizes = parseSizes(), reps = Math.max(1, +$('#t-reps').value | 0), n = sizes.length * 2 * reps;
+  $('#t-summary').textContent = `${n} settings, about ${Math.max(1, Math.round(n * 15 / 60))} min. Dot sizes in pixels: ${sizes.map(d => Math.round(pxForSizeDeg(d))).join(', ')}.`;
+  if (!T) draw(S);
+}
+for (const [k] of CTRL) $('#c-' + k).addEventListener('input', e => { S[k] = +e.target.value; refresh(); });
+$('#c-cross').addEventListener('change', e => { S.cross = e.target.checked; refresh(); });
+for (const [id, key] of [['#c-dist', 'distCm'], ['#c-screen', 'screenCm']]) $(id).addEventListener('input', e => {
+  const v = +e.target.value; if (v > 0) { S[key] = v; try { localStorage.setItem('npd-calibration', JSON.stringify({ distCm: S.distCm, screenCm: S.screenCm })); } catch {} refresh(); }
+});
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => { Object.assign(S, PRESETS[b.dataset.preset]); syncControls(); }));
+$('#t-sizes').addEventListener('input', refresh); $('#t-reps').addEventListener('input', refresh);
+
+// ---- panel, tabs, keys ----
+function showTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  document.querySelectorAll('[data-panel]').forEach(s => s.hidden = s.dataset.panel !== name);
+  if (name === 'results') renderResults();
+}
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+const togglePanel = open => panel.classList.toggle('closed', open === undefined ? undefined : !open);
+$('#toggle').addEventListener('click', () => togglePanel());
+const fullscreen = () => { try { const p = document.documentElement.requestFullscreen?.(); p?.catch?.(() => {}); } catch {} };
+addEventListener('resize', () => { if (!T) refresh(); else if (T.phase === 'trial') drawTrial(); });
+
+addEventListener('keydown', e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  if (T) { testKey(e); return; }
+  if (typing) return;
+  if (e.key === 'h' || e.key === 'H') togglePanel();
+  if (e.key === 'f' || e.key === 'F') document.fullscreenElement ? document.exitFullscreen() : fullscreen();
+});
+
+// ---- test: method of adjustment ----
+let T = null;
+const parseSizes = () => $('#t-sizes').value.split(/[,\s]+/).map(Number).filter(x => x > 0);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function say(html, small) { card.innerHTML = html; card.classList.toggle('small', !!small); card.hidden = false; }
+function testMsg(text) { const m = $('#t-msg'); m.textContent = text; m.hidden = !text; }
+
+$('#t-start').addEventListener('click', () => {
+  const sizes = parseSizes(), reps = Math.max(1, +$('#t-reps').value | 0), variable = $('#t-var').value;
+  if (!sizes.length) return testMsg('Enter at least one dot size in degrees, for example 1, 2, 4.');
+  testMsg('');
+  const trials = [];
+  for (const sd of sizes) for (const dir of ['up', 'down']) for (let k = 0; k < reps; k++) trials.push({ sd, dir });
+  T = { pid: $('#t-pid').value.trim() || 'P1', variable, trials: shuffle(trials), i: -1, phase: 'intro', session: new Date().toISOString(), saved: 0 };
+  togglePanel(false); document.body.classList.add('testing'); fullscreen(); blank();
+  const what = variable === 'spacing'
+    ? 'The outer dots will sit at different distances from the centre. Use <kbd>←</kbd> and <kbd>→</kbd> to move them in or out until they are right at the point where they stop looking purple and start looking blue.'
+    : 'Use <kbd>←</kbd> (bluer) and <kbd>→</kbd> (redder) to change the colour of all the dots until the outer dots are right at the point where they stop looking blue and start looking purple.';
+  say(`<h3>Before you start</h3>
+    <p>Sit ${S.distCm} cm from the screen. Keep your eyes on the small cross in the centre dot the whole time, even while you adjust.</p>
+    <p>${what} Hold <kbd>Shift</kbd> for fine steps, then press <kbd>Enter</kbd> to lock it in.</p>
+    <p class="note">${trials.length} settings. <kbd>Esc</kbd> stops early and keeps what you have done.</p>
+    <p><strong>Press Space to begin.</strong></p>`);
+});
+
+function bounds(t) {
+  t.sizePx = pxForSizeDeg(t.sd);
+  if (T.variable === 'spacing') return [t.sizePx * 1.15, Math.min(innerWidth, innerHeight) / 2 - t.sizePx / 2 - 4, 4];
+  return [230, 320, 2];
+}
+function nextTrial() {
+  T.i++;
+  if (T.i >= T.trials.length) return endTest();
+  const t = T.trials[T.i];
+  [t.lo, t.hi, t.step] = bounds(t);
+  if (T.variable === 'spacing' && t.hi <= t.lo) return endTest(`${t.sd}° dots do not fit in this window. Use smaller dot sizes, or go full screen.`);
+  if (T.variable === 'hue' && (S.spacing < t.sizePx * 1.05 || S.spacing + t.sizePx / 2 > Math.min(innerWidth, innerHeight) / 2))
+    return endTest(`${t.sd}° dots do not fit at a spacing of ${S.spacing} px. Change the spacing on the Illusion tab or the dot sizes.`);
+  const span = t.hi - t.lo;
+  t.start = t.v = t.dir === 'up' ? t.lo + Math.random() * .15 * span : t.hi - Math.random() * .15 * span;
+  T.phase = 'blank'; blank(); say(`${T.i + 1} / ${T.trials.length}`, true);
+  setTimeout(() => { card.hidden = true; T.phase = 'trial'; t.t0 = performance.now(); drawTrial(); }, 1200);
+}
+function drawTrial() {
+  const t = T.trials[T.i];
+  if (T.variable === 'spacing') draw({ ...S, n: 3, cross: true, size: t.sizePx, spacing: t.v });
+  else draw({ ...S, n: 3, cross: true, size: t.sizePx, dotHue: t.v });
+}
+function testKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); return endTest('Stopped early.'); }
+  if (T.phase === 'intro' && e.key === ' ') { e.preventDefault(); return nextTrial(); }
+  if (T.phase === 'done' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); return closeTest(); }
+  if (T.phase !== 'trial') return;
+  const t = T.trials[T.i], k = e.key;
+  if (k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowLeft' || k === 'ArrowDown') {
+    e.preventDefault();
+    const sign = (k === 'ArrowRight' || k === 'ArrowUp') ? 1 : -1;
+    t.v = Math.min(t.hi, Math.max(t.lo, t.v + sign * t.step * (e.shiftKey ? .25 : 1)));
+    drawTrial();
+  } else if (k === 'Enter') { e.preventDefault(); record(t); nextTrial(); }
+}
+function record(t) {
+  const sp = T.variable === 'spacing', spacingPx = sp ? t.v : S.spacing, hue = sp ? S.dotHue : t.v;
+  const r = {
+    participant: T.pid, session: T.session, trial: T.i + 1, measure: T.variable,
+    dot_size_deg: t.sd, dot_size_px: +t.sizePx.toFixed(1), direction: t.dir,
+    start: +t.start.toFixed(2), setting: +t.v.toFixed(2),
+    threshold: +(sp ? eccDeg(t.v) : t.v).toFixed(3), threshold_unit: sp ? 'deg eccentricity' : 'deg hue',
+    edge_ecc_deg: +eccDeg(spacingPx).toFixed(3), corner_ecc_deg: +eccDeg(spacingPx * Math.SQRT2).toFixed(3),
+    spacing_px: +spacingPx.toFixed(1), dot_hue: +hue.toFixed(2), dot_hex: hex(hue, 100, 50), bg_hex: hex(S.bgHue, S.bgSat, BG_L),
+    at_limit: (t.v <= t.lo + 1e-9 || t.v >= t.hi - 1e-9) ? 1 : 0,
+    distance_cm: S.distCm, screen_width_cm: S.screenCm, window_px: `${innerWidth}x${innerHeight}`,
+    seconds: +((performance.now() - t.t0) / 1000).toFixed(1),
+  };
+  const all = loadData(); all.push(r); saveData(all); T.saved++;
+}
+function endTest(reason) {
+  T.phase = 'done'; blank();
+  say(`<h3>${reason ? 'Test stopped' : 'Done'}</h3>
+    <p>${reason || 'Thank you.'}</p>
+    <p>${T.saved} setting${T.saved === 1 ? '' : 's'} saved for ${T.pid}.</p>
+    <p><strong>Press Space to see the results.</strong></p>`);
+}
+function closeTest() {
+  const pid = T.pid, variable = T.variable;
+  T = null; card.hidden = true; document.body.classList.remove('testing');
+  togglePanel(true); refresh(); showTab('results');
+  $('#r-pid').value = pid; $('#r-var').value = variable; renderResults();
+}
+
+// ---- data ----
+let memory = [];   // fallback when storage is blocked
+function loadData() { try { return JSON.parse(localStorage.getItem('npd-results') || '[]'); } catch { return memory.slice(); } }
+function saveData(a) { memory = a; try { localStorage.setItem('npd-results', JSON.stringify(a)); } catch {} }
+function toCSV(rows) {
+  if (!rows.length) return '';
+  const keys = Object.keys(rows[0]);
+  return [keys.join(','), ...rows.map(r => keys.map(k => /[",\n]/.test(String(r[k])) ? `"${String(r[k]).replace(/"/g, '""')}"` : r[k]).join(','))].join('\n');
+}
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const sd = a => a.length < 2 ? 0 : Math.sqrt(a.reduce((s, x) => s + (x - mean(a)) ** 2, 0) / (a.length - 1));
+
+function renderResults() {
+  const all = loadData(), sel = $('#r-pid'), cur = sel.value;
+  const pids = [...new Set(all.map(r => r.participant))];
+  sel.innerHTML = ['<option value="">Everyone</option>', ...pids.map(p => `<option>${p.replace(/</g, '&lt;')}</option>`)].join('');
+  if (pids.includes(cur)) sel.value = cur;
+  const m = $('#r-var').value;
+  const rows = all.filter(r => r.measure === m && (!sel.value || r.participant === sel.value));
+  $('#r-csv').value = toCSV(all);
+  const out = $('#r-out');
+  if (!rows.length) { out.innerHTML = `<p class="note">No ${m === 'spacing' ? 'spacing' : 'dot-hue'} settings yet. Run the test on the Test tab and the thresholds appear here.</p>`; return; }
+  const sizes = [...new Set(rows.map(r => r.dot_size_deg))].sort((a, b) => a - b);
+  const g = sizes.map(s => {
+    const rs = rows.filter(r => r.dot_size_deg === s), v = rs.map(r => r.threshold);
+    const up = rs.filter(r => r.direction === 'up').map(r => r.threshold), dn = rs.filter(r => r.direction === 'down').map(r => r.threshold);
+    return { s, n: v.length, mean: mean(v), sd: sd(v), up: up.length ? mean(up) : NaN, dn: dn.length ? mean(dn) : NaN, lim: rs.filter(r => r.at_limit).length, v };
+  });
+  const unit = m === 'spacing' ? '°' : '° hue', f = x => isNaN(x) ? '–' : x.toFixed(m === 'spacing' ? 2 : 1);
+  const label = m === 'spacing' ? 'Eccentricity where the outer dots turn blue' : 'Dot hue where the outer dots turn purple';
+  out.innerHTML = `<h2>${label}</h2>${chart(g, m)}
+    <div class="scroll"><table><thead><tr><th>Dot</th><th>n</th><th>Mean</th><th>SD</th><th>From low</th><th>From high</th><th>At limit</th></tr></thead>
+    <tbody>${g.map(r => `<tr><td>${r.s}°</td><td>${r.n}</td><td>${f(r.mean)}${unit}</td><td>${f(r.sd)}</td><td>${f(r.up)}</td><td>${f(r.dn)}</td><td>${r.lim}</td></tr>`).join('')}</tbody></table></div>
+    ${g.some(r => r.lim) ? '<p class="warn">Some settings hit the end of the range, so the true threshold may lie beyond it.</p>' : ''}`;
+}
+function chart(g, m) {
+  const W = 320, H = 190, L = 44, R = 12, Tp = 12, B = 32;
+  const xmax = Math.max(...g.map(r => r.s)) * 1.15;
+  const all = g.flatMap(r => r.v), ymin = m === 'spacing' ? 0 : Math.floor(Math.min(...all) / 10) * 10 - 5;
+  const ymax = Math.max(...g.map(r => r.mean + r.sd), ...all) * (m === 'spacing' ? 1.15 : 1) + (m === 'spacing' ? 0 : 5);
+  const x = v => L + (v / xmax) * (W - L - R), y = v => H - B - ((v - ymin) / (ymax - ymin)) * (H - Tp - B);
+  const ticks = Array.from({ length: 5 }, (_, i) => ymin + (ymax - ymin) * i / 4);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Threshold by dot size">`;
+  s += ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" fill="none"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t.toFixed(m === 'spacing' ? 1 : 0)}</text>`).join('');
+  s += g.map(r => `<text x="${x(r.s)}" y="${H - B + 16}" text-anchor="middle">${r.s}°</text>`).join('');
+  s += `<text x="${(L + W - R) / 2}" y="${H - 2}" text-anchor="middle">dot size</text>`;
+  s += g.flatMap(r => r.v.map((v, i) => `<circle cx="${x(r.s) + (i - (r.v.length - 1) / 2) * 3}" cy="${y(v)}" r="2.5" fill="none" stroke="var(--muted)"/>`)).join('');
+  s += `<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${g.map(r => `${x(r.s)},${y(r.mean)}`).join(' ')}"/>`;
+  s += g.map(r => `<line x1="${x(r.s)}" x2="${x(r.s)}" y1="${y(r.mean - r.sd)}" y2="${y(r.mean + r.sd)}" stroke="var(--accent)" stroke-width="2"/><circle cx="${x(r.s)}" cy="${y(r.mean)}" r="4.5" fill="var(--accent)"/>`).join('');
+  return s + '</svg>';
+}
+$('#r-pid').addEventListener('change', renderResults); $('#r-var').addEventListener('change', renderResults);
+const status = t => { $('#r-status').textContent = t; };
+$('#r-dl').addEventListener('click', () => {
+  const csv = toCSV(loadData()); if (!csv) return status('There is nothing to download yet.');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `nine-purple-dots-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  status('If no file appeared, use Copy CSV or the raw data box instead.');
+});
+$('#r-copy').addEventListener('click', () => {
+  const csv = toCSV(loadData()); if (!csv) return status('There is nothing to copy yet.');
+  navigator.clipboard.writeText(csv).then(() => status('Copied.'), () => { const t = $('#r-csv'); t.closest('details').open = true; t.select(); status('Copy was blocked. The raw data is selected below; press ⌘C.'); });
+});
+let clearArmed = 0;
+$('#r-clear').addEventListener('click', e => {
+  if (Date.now() - clearArmed > 4000) { clearArmed = Date.now(); e.target.textContent = 'Click again to delete everything'; return; }
+  saveData([]); clearArmed = 0; e.target.textContent = 'Clear all data'; status('All data deleted.'); renderResults();
+});
+
+syncControls();
+</script>
+
+</html>
